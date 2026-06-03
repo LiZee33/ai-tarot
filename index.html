@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>命运之书 · AI 塔罗占卜 - 开源智能占卜工具</title>
+  <meta name="description" content="一个基于 HTML5 Canvas、3D 卡牌翻转与智能大模型 API 实现的精美 AI 塔罗牌占卜工具。提供沉浸式神秘学体验，探讨过去、现在与未来。">
+  <meta name="keywords" content="AI塔罗, 塔罗占卜, 命运之书, AI接口, 塔罗牌, 3D翻牌, 开源小工具">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 动态星空画布 -->
+  <canvas id="starfield"></canvas>
+
+  <div class="app-container">
+    <!-- 头部区域 -->
+    <header>
+      <div class="brand">
+        <!-- 头部神秘星盘图标 (SVG) -->
+        <svg class="brand-icon" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="50" r="45" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="50" cy="50" r="35" stroke="currentColor" stroke-width="1" stroke-dasharray="4,2" />
+          <polygon points="50,15 60,40 85,50 60,60 50,85 40,60 15,50 40,40" stroke="currentColor" stroke-width="1.5" fill="rgba(229, 193, 88, 0.1)" />
+          <circle cx="50" cy="50" r="8" stroke="currentColor" stroke-width="1" fill="currentColor" />
+        </svg>
+        <h1>命运之书</h1>
+        <div class="subtitle">AI Tarot & Destiny Reader</div>
+      </div>
+    </header>
+
+    <!-- 工具控制面板 -->
+    <section class="control-panel" aria-label="控制面板">
+      <div class="deck-selector">
+        <button id="btn-spread-single" class="deck-btn active" onclick="app.selectSpread('single')">单牌问卜</button>
+        <button id="btn-spread-three" class="deck-btn" onclick="app.selectSpread('three')">三牌针 (过去/现在/未来)</button>
+      </div>
+      <div class="actions-right">
+        <!-- 齿轮配置按钮 -->
+        <button id="btn-open-settings" class="icon-btn" onclick="app.toggleModal('settings-modal', true)" title="API 与占卜偏好配置">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <!-- 帮助问号按钮 -->
+        <button id="btn-open-help" class="icon-btn" onclick="app.toggleModal('help-modal', true)" title="使用说明">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 占卜交互区域 -->
+    <main class="table-area">
+      <!-- 牌堆/洗牌区 -->
+      <div class="deck-area" id="deck-area">
+        <div class="deck-pile" id="deck-pile" onclick="app.shuffleAndStart()">
+          <!-- 卡牌牌背重叠效果（由JS动态生成更多以体现卡组厚度） -->
+          <div class="pile-card" style="transform: translateZ(0px) rotate(0.5deg);"></div>
+          <div class="pile-card" style="transform: translateZ(2px) rotate(-1deg) translate(2px, -2px);"></div>
+          <div class="pile-card" style="transform: translateZ(4px) rotate(1.5deg) translate(-2px, 1px);"></div>
+          <div class="pile-card" style="transform: translateZ(6px) rotate(-0.5deg) translate(1px, -1px);"></div>
+          <div class="pile-card" style="transform: translateZ(8px) rotate(0deg);"></div>
+        </div>
+      </div>
+
+      <!-- 发牌/卡槽展示区 -->
+      <div class="spread-area" id="spread-area">
+        <!-- 动态生成插槽 -->
+      </div>
+
+      <!-- 操作面板 -->
+      <div class="action-panel">
+        <button id="btn-main-action" class="primary-btn" onclick="app.shuffleAndStart()">
+          <!-- 洗牌SVG图标 -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span id="btn-action-text">洗牌并占卜</span>
+        </button>
+        <div id="hint-text" class="hint-text">点击洗牌，开启指引之旅</div>
+      </div>
+    </main>
+
+    <!-- AI 解读卡片 -->
+    <section id="interpretation-panel" class="interpretation-panel" aria-label="占卜解读结果">
+      <div class="interpretation-header">
+        <div class="interpretation-title">
+          <!-- 闪烁提灯图标 -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M6.34 17.66l2.83-2.83M17.66 6.34l-2.83 2.83"></path>
+            <circle cx="12" cy="12" r="4" fill="currentColor" opacity="0.3"></circle>
+            <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+          </svg>
+          <span>祭司的命运之书</span>
+        </div>
+        <div class="ai-status" id="ai-status" style="display: none;">
+          <div class="spinner"></div>
+          <span>聆听神谕中...</span>
+        </div>
+        <button id="btn-share" class="share-btn" onclick="app.generatePoster()" style="display: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+          生成运势海报
+        </button>
+      </div>
+      <article id="reading-content" class="reading-content">
+        <!-- 占卜内容由JS流式打字生成 -->
+      </article>
+    </section>
+
+    <!-- 底部页脚 -->
+    <footer>
+      <div>命运之书 · 基于大语言模型驱动的开源塔罗占卜</div>
+      <div>
+        <a href="#" target="_blank" id="footer-github-link">开源源码仓库</a> | 
+        使用 MIT 协议开源 | 
+        请理性娱乐，命运掌握在自己手中
+      </div>
+    </footer>
+  </div>
+
+  <!-- API 及占卜配置 Modal -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">神秘仪式配置</h2>
+        <button class="close-btn" onclick="app.toggleModal('settings-modal', false)">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="input-api-url">API Endpoint (接口地址)</label>
+          <input type="url" id="input-api-url" placeholder="https://api.example.com/v1">
+          <div class="form-help">支持标准大模型 API 格式的接口地址。</div>
+        </div>
+        <div class="form-group">
+          <label for="input-api-key">API Key (密钥)</label>
+          <input type="password" id="input-api-key" placeholder="sk-...">
+          <div class="form-help">密钥将保存在您的浏览器本地(LocalStorage)，绝不上传至任何第三方服务器。留空将使用“模拟占卜”模式。</div>
+        </div>
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
+            <label for="select-model">AI 模型 (Model)</label>
+            <button id="btn-fetch-models" class="secondary-btn" style="padding: 3px 8px; font-size: 0.7rem; border-radius: 6px; display: flex; align-items: center; gap: 4px; cursor: pointer; border-color: rgba(229, 193, 88, 0.3); color: var(--accent-gold);" onclick="app.fetchAvailableModels()">
+              <!-- 刷新小图标 -->
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              检测可用模型
+            </button>
+          </div>
+          <select id="select-model" onchange="app.checkCustomModel(this)">
+            <option value="gpt-4o-mini">gpt-4o-mini (推荐，快速且便宜)</option>
+            <option value="gpt-4o">gpt-4o (深度解析)</option>
+            <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+            <option value="deepseek-chat">deepseek-chat (超高性价比)</option>
+            <option value="custom">-- 自定义模型 --</option>
+          </select>
+          <div id="model-fetch-status" class="form-help" style="display: none; color: var(--accent-purple); font-weight: 600; margin-top: 0.2rem;"></div>
+        </div>
+        <div id="custom-model-container" class="form-group" style="display: none;">
+          <label for="input-custom-model">自定义模型名称</label>
+          <input type="text" id="input-custom-model" placeholder="例如: internlm2.5-latest">
+        </div>
+        <div class="form-group">
+          <label for="input-user-question">您所问何事？(当前求问主题)</label>
+          <input type="text" id="input-user-question" placeholder="例如：我近期的职业发展运势如何？" value="我近期的运势解析">
+          <div class="form-help">AI 将结合您求问的事宜进行深度解读。若留空则进行通用综合解读。</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn" onclick="app.toggleModal('settings-modal', false)">取消</button>
+        <button class="primary-btn" style="padding: 0.5rem 1.5rem; font-size: 0.95rem; border-radius: 8px;" onclick="app.saveSettings()">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用说明 Modal -->
+  <div id="help-modal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">启示录 - 使用说明</h2>
+        <button class="close-btn" onclick="app.toggleModal('help-modal', false)">&times;</button>
+      </div>
+      <div class="modal-body" style="line-height: 1.6; font-size: 0.9rem; max-height: 400px; overflow-y: auto;">
+        <h3 style="color: var(--accent-gold); margin-bottom: 0.5rem; font-family: var(--font-mystic);">如何开始？</h3>
+        <p style="margin-bottom: 1rem;">1. 选择顶部的<b>牌阵</b>（单牌占卜或三牌阵）。</p>
+        <p style="margin-bottom: 1rem;">2. 点击<b>洗牌并占卜</b>，洗牌动效结束后，卡槽中会出现未翻开的卡牌。</p>
+        <p style="margin-bottom: 1rem;">3. 保持心境平和，冥想您的求问，逐个<b>点击卡牌将其翻开</b>。</p>
+        <p style="margin-bottom: 1rem;">4. 卡牌全部翻开后，点击<b>“开启 AI 占卜解析”</b>即可获取深度神谕。</p>
+        
+        <h3 style="color: var(--accent-gold); margin-bottom: 0.5rem; font-family: var(--font-mystic);">如何接入 API 获取智能解读？</h3>
+        <p style="margin-bottom: 1rem;">本项目完全开源，支持任何符合标准接口规范的 API 提供商。您可以通过以下方式接入：</p>
+        <ul style="margin-left: 1.5rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+          <li><b>大模型官方 API (如 DeepSeek)</b>: 极低价格。在接口地址填入其官方接口 Endpoint，填入 Key 即可。</li>
+          <li><b>三方 API 聚合平台 (如硅基流动)</b>: 注册可提供大额度，支持各种开源大模型（如 Qwen 系列）。在接口地址填入对应的接口 URL，选择自定义并填入对应模型名。</li>
+        </ul>
+        <p style="color: var(--accent-purple); font-weight: 600;">※ 若不配置 API Key，将启动“模拟占卜”模式，由本地算法生成固定的简易解读，方便调试与演示。</p>
+      </div>
+      <div class="modal-footer">
+        <button class="primary-btn" style="padding: 0.5rem 1.5rem; font-size: 0.95rem; border-radius: 8px;" onclick="app.toggleModal('help-modal', false)">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分享海报 Modal -->
+  <div id="poster-modal" class="modal-overlay">
+    <div class="modal poster-modal">
+      <div class="modal-header">
+        <h2 class="modal-title">命运契约海报</h2>
+        <button class="close-btn" onclick="app.toggleModal('poster-modal', false)">&times;</button>
+      </div>
+      <div class="modal-body poster-container">
+        <div class="poster-canvas-wrapper" id="poster-wrapper">
+          <!-- 动态渲染的 Canvas -->
+        </div>
+        <p class="form-help" style="text-align: center; color: var(--text-secondary);">
+          长按图片或右键点击，选择“图片另存为”即可保存您的运势契约海报。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn" onclick="app.toggleModal('poster-modal', false)">关闭</button>
+        <button class="primary-btn" style="padding: 0.5rem 1.5rem; font-size: 0.95rem; border-radius: 8px;" onclick="app.downloadPoster()">保存到本地</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 消息提示 Toast 容器 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 脚本加载 -->
+  <script src="tarot-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
